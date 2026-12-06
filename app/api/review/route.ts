@@ -32,7 +32,15 @@ function parseSheet(text: string): ReviewSheet {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start === -1 || end === -1) throw new Error("no json");
-  const sheet = JSON.parse(text.slice(start, end + 1)) as ReviewSheet;
+  const raw = text.slice(start, end + 1);
+  let sheet: ReviewSheet;
+  try {
+    sheet = JSON.parse(raw) as ReviewSheet;
+  } catch {
+    // AI가 자주 내는 사소한 형식 오류(배열·객체 끝의 쉼표, 코드블록 표시)를 고쳐서 다시 읽는다
+    const cleaned = raw.replace(/```(json)?/g, "").replace(/,\s*([}\]])/g, "$1");
+    sheet = JSON.parse(cleaned) as ReviewSheet;
+  }
   if (!sheet.one_liner || !Array.isArray(sheet.questions)) throw new Error("bad shape");
   return sheet;
 }
@@ -76,30 +84,28 @@ export async function POST(req: Request) {
 
   try {
     const client = new Anthropic();
-    const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 8000,
-      messages: [{ role: "user", content: buildPrompt(transcript) }],
-    });
-    const text = response.content
-      .map((block) => (block.type === "text" ? block.text : ""))
-      .join("");
-    if (response.stop_reason === "max_tokens") {
-      console.error("review truncated at max_tokens");
-      return fail(502, "AI 응답이 너무 길어 잘렸습니다. 발표 원문을 조금 줄여서 다시 시도해주세요.");
+    // 응답을 검토 시트로 읽지 못하면 한 번 더 시도한다
+    let lastDetail: Record<string, unknown> = {};
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const response = await client.messages.create({
+        model: MODEL,
+        max_tokens: 8000,
+        messages: [{ role: "user", content: buildPrompt(transcript) }],
+      });
+      const text = response.content
+        .map((block) => (block.type === "text" ? block.text : ""))
+        .join("");
+      try {
+        return NextResponse.json({ sheet: parseSheet(text), model: MODEL });
+      } catch (parseErr) {
+        console.error(`parse failed (attempt ${attempt}):`, parseErr, response.stop_reason, text.slice(-300));
+        lastDetail = { stop_reason: response.stop_reason, chars: text.length, reason: String(parseErr).slice(0, 200) };
+      }
     }
-    try {
-      return NextResponse.json({ sheet: parseSheet(text), model: MODEL });
-    } catch (parseErr) {
-      console.error("parse failed:", parseErr, text.slice(-500));
-      return NextResponse.json(
-        {
-          error: "AI 응답을 검토 시트로 바꾸지 못했습니다. 한 번 더 시도해주세요.",
-          detail: { stop_reason: response.stop_reason, chars: text.length, reason: String(parseErr).slice(0, 200) },
-        },
-        { status: 502 },
-      );
-    }
+    return NextResponse.json(
+      { error: "AI 응답을 검토 시트로 바꾸지 못했습니다. 잠시 뒤에 다시 시도해주세요.", detail: lastDetail },
+      { status: 502 },
+    );
   } catch (err) {
     console.error("review failed:", err);
     if (err instanceof Anthropic.APIError && err.status === 429) {
