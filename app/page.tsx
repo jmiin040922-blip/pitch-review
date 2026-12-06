@@ -1,6 +1,6 @@
 import Cases from "@/components/Cases";
 import TryIt from "@/components/TryIt";
-import { CASES } from "@/lib/cases";
+import { CASES, REVIEW_IS_DRAFT } from "@/lib/cases";
 
 export default function Home() {
   const judged = CASES.filter((c) => c.ai_sheet);
@@ -42,6 +42,11 @@ export default function Home() {
       </div>
 
       <h2>사례 4건</h2>
+      {REVIEW_IS_DRAFT && (
+        <p className="sub" style={{ marginBottom: 12 }}>
+          ※ 판정과 검수 기록은 현재 초안이며 검토 중입니다.
+        </p>
+      )}
       <Cases cases={CASES} />
 
       <h2>한계</h2>
