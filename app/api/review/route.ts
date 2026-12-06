@@ -4,7 +4,7 @@ import { buildPrompt } from "@/lib/prompt";
 import type { ReviewSheet } from "@/lib/types";
 
 // Vercel에서 AI 응답을 기다릴 수 있는 최대 시간(초)
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 const MIN_CHARS = 200;
@@ -78,13 +78,28 @@ export async function POST(req: Request) {
     const client = new Anthropic();
     const response = await client.messages.create({
       model: MODEL,
-      max_tokens: 4000,
+      max_tokens: 8000,
       messages: [{ role: "user", content: buildPrompt(transcript) }],
     });
     const text = response.content
       .map((block) => (block.type === "text" ? block.text : ""))
       .join("");
-    return NextResponse.json({ sheet: parseSheet(text), model: MODEL });
+    if (response.stop_reason === "max_tokens") {
+      console.error("review truncated at max_tokens");
+      return fail(502, "AI 응답이 너무 길어 잘렸습니다. 발표 원문을 조금 줄여서 다시 시도해주세요.");
+    }
+    try {
+      return NextResponse.json({ sheet: parseSheet(text), model: MODEL });
+    } catch (parseErr) {
+      console.error("parse failed:", parseErr, text.slice(-500));
+      return NextResponse.json(
+        {
+          error: "AI 응답을 검토 시트로 바꾸지 못했습니다. 한 번 더 시도해주세요.",
+          detail: { stop_reason: response.stop_reason, chars: text.length, reason: String(parseErr).slice(0, 200) },
+        },
+        { status: 502 },
+      );
+    }
   } catch (err) {
     console.error("review failed:", err);
     if (err instanceof Anthropic.APIError && err.status === 429) {
