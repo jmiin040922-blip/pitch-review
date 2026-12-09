@@ -1,0 +1,22 @@
+{
+  "note": "판정 초안. 기준: 심사위원 질문과 같은 것을 확인하려는 AI 질문이 있으면 잡아냄. 애매하면 놓침으로 판정(보수적).",
+  "ai_run": "2026-12-08, pitch-review-gamma.vercel.app (prompt @ 16a57af), 정답지 커밋 1dd3fc8 이후 실행",
+  "quotes_verbatim": "18/18 (인용 18개 모두 원문과 글자 그대로 일치)",
+  "teams": {
+    "Team E (지혈 나노소재)": {
+      "matches": {"J1": "Q8", "J2": "Q5", "J3": null, "J4": null, "J5": null, "J6": "Q6", "J7": "Q1"},
+      "caught": "4/7"
+    },
+    "Team F (AI 유전자 전달체)": {
+      "matches": {"J1": null, "J2": "Q2", "J3": "Q5", "J4": null, "J5": null},
+      "caught": "2/5"
+    },
+    "Team G (CT로 PET 영상 생성 AI)": {
+      "matches": {"J1": "Q5", "J2": "Q7", "J3": null, "J4": null, "J5": "Q1", "J6": null},
+      "caught": "3/6"
+    }
+  },
+  "total": "9/18 (50%)",
+  "missed_pattern": "멸균, 병원 교육·운영 영향, 판독 인력, CT 판독자 사용 가능성, 금기 환자 활용, 환자 가격·보험 접근성, AI를 실제로 어떻게 쓰는지. 대부분 제품이 현장에서 실제로 쓰이는 장면에서 나오는 질문.",
+  "caught_pattern": "인허가 일정, 자금 사용처, 판매·유통 경로, 경쟁과 특허, 학습 데이터 확보, 성능 검증(위음성)."
+}
